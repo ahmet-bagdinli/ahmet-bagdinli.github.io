@@ -1,1 +1,423 @@
-1
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AHMET • Yönetici Paneli</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="m-0 p-0 bg-zinc-50 text-zinc-950">
+  <div id="root" class="min-h-screen w-full flex flex-col items-center px-3 sm:px-6 py-6 sm:py-10">
+    <p class="text-sm font-semibold text-zinc-500 py-20">Yükleniyor...</p>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://hffkfmknfzkouwicnnjm.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_9b6aCD_G6Tw0yUqLHv00uA_DtTJESMU";
+    const DEFAULT_LOGO = "https://storage.googleapis.com/producer-app-public/producer/7e716399-1b84-493a-8021-ca04a79d3021";
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const BADGE_THEMES = [
+      { label: "Altın", value: "bg-amber-100 text-amber-800 border-amber-300" },
+      { label: "Platinyum", value: "bg-slate-100 text-slate-800 border-slate-300" },
+      {value: "bg-zinc-100 text-zinc-700 border-zinc-300" },
+      { label: "Bronz", value: "bg-orange-100 text-orange-900 border-orange-300" },
+      { label: "Koyu", value: "bg-zinc-900 text-white border-zinc-700" }
+    ];
+
+    const BG_PRESETS = [
+      { label: "Beyaz", color: "#ffffff" },
+      { label: "Açık Gri", color: "#f4f4f5" },
+      { label: "Krem", color: "#fefce8" },
+      { label: "Gece Siyahı", color: "#09090b" },
+      { label: "Lacivert", color: "#0f172a" }
+    ];
+
+    const STARTER_PACKAGES = [
+      {
+        id: "altin",
+        sort_order: 0,
+        badge: "Öne Çıkan Paket",
+        text-amber-800 border-amber-300",
+        title: "Altın Menü",
+        price: "149 TL",
+        Aylık", tasarımı, saniyeler içinde açılan hızlı arayüzü ve her telefondan kusursuz görünen yapısıyla müşterilerinizi ilk bakışta etkileyin.",
+        image_url: "https://storage.googleapis.com/producer-app-public/producer/17587bee-a904-4084-8fef-3b0b030b46d8",
+        menu_url: "admin_url: ""
+      },
+      {
+        id: "platinyum",
+        sort_order: 1,
+        Seri",800 border-slate-300",
+        title: "Platinyum Menü",
+        price: "149 TL",
+        period: "/ Aylık",
+        description: "Sade, net ve modern çizgisiyle müşterilerinizi yormadan doğrudan ürünlere odaklayan üst düzey dijital vitrin deneyimi.",
+        image_url: "",
+        menu_url: "",
+        admin_url: ""
+      },
+      {
+        sort_order: 2,
+        badge: "Zarif & Dengeli",
+        badge_class: "bg-zinc-100 text-zinc-700 border-zinc-300",
+        title: "Gümüş Menü",
+        price: "149 TL",
+        period: "/ Aylık",
+        description: "Ferah yerleşimi ve göz yormayan dengeli tasarımıyla her ölçekten kafe ve restorana anında uyum sağlayan akıllı menü çözümü.",
+        image_url: "",
+        menu_url: "",
+        admin_url: ""
+      },
+      {
+        id: "bronz",
+        sort_order: 3,
+        badge: "Sıcak & Samimi",
+        badge_class: "bg-orange-100 text-orange-900 border-orange-300",
+        title: "Bronz Menü",
+        TL", kafe, pastane ve butik işletmeler için iştah açıcı, sıcak ve davetkar bir sunum deneyimi sunar.",
+        imagemenu_url: "",
+        admin_url: ""
+      }
+    ];
+
+    const state = {
+      user: null,
+      settings: { id: 1, brand_name: "AHMET", logo_LOGO, bg_color: "#ffffff" },status: "",
+      error: ""
+    };
+
+    function esc(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function flash(msg, isError = false) {
+      if (isError) { state.error = msg; state.status = ""; }
+      else { state.status = msg; state.error = ""; }
+      render();
+      setTimeout(() => { state.status = ""; state.error = ""; render(); }, 3000);
+    }
+
+    async function loadData() {
+      const [sRes, pRes] = await Promise.all([
+        db.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+        db.from("menu_packages").select("*").order("sort_order", { ascending: true })
+      ]);
+      if (sRes.data) {
+        state.settings = {
+          id: 1,
+          brand_name: sRes.data.brand_name || "AHMET",
+          logo_url: sRes.data.logo_url || DEFAULT_LOGO,
+          bg_color: sRes.data.bg_color || "#ffffff"
+        };
+      }
+      state.packages = Array.isArray(pRes.data) ? pRes.data : [];
+      render();
+    }
+
+    async function uploadToStorage(file, prefix) {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const filePath = `${prefix}-${Date.now()}.${ext}`;
+      const { error } = await db.storage.from("menu-images").upload(filePath, file, { cacheControl: "3600", upsert: true });
+      if (error) throw error;
+      const { data } = db.storage.from("menu-images").getPublicUrl(filePath);
+      return data.publicUrl;
+    }
+
+    function renderLogin() {
+      const root = document.getElementById("root");
+      root.innerHTML = `
+        <div class="w-full max-w-sm my-auto bg-white rounded-2xl border border-zinc-200 shadow-lg p-6 flex flex-col gap-4">
+          <div class="flex items-center gap-3">
+            <img src="${esc(DEFAULT_LOGO)}" alt="Logo" class="w-11 h-11 rounded-full object-cover border-2 border-amber-400" />
+            <div>
+              <h1 class="text-lg font-black tracking-wide uppercase">Yönetici Girişi</h1>
+              <p class="text-xs text-zinc-500">Supabase hesabınla giriş yap</p>
+            </div>
+          </div>
+          ${state.error ? `<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">${esc(state.error)}</div>` : ""}
+          <form id="login-form" class="flex flex-col gap-3">
+            <label class="flex flex-col gap-1 text-xs font-semibold text-zinc-700">
+              E-posta
+              <input id="login-email" type="email" required placeholder="ornek@gmail.com" class="px-3 py-2.5 rounded-xl border border-zinc-300 text-sm" />
+            </label>
+            <label class="flex flex-col gap-1 text-xs font-semibold text-zinc-700">
+              Şifre
+              <input id="login-pass" type="password" required placeholder="••••••••" class="px-3 py-2.5 rounded-xl border border-zinc-300 text-sm" />
+            </label>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-zinc-950 text-white text-sm font-bold hover:bg-zinc-800 cursor-pointer">Giriş Yap</button>
+          </form>
+        </div>
+      `;
+      document.getElementById("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = document.getElementById("login-email").value.trim();
+        const password = document.getElementById("login-pass").value;
+        const { data, error } = await db.auth.signInWithPassword({ email, password });
+        if (error) { flash("E-posta veya şifre hatalı: " + error.message, true); return; }
+        state.user = data.user;
+        await loadData();
+      });
+    }
+
+    function renderDashboard() {
+      const root = document.getElementById("root");
+      const s = state.settings;
+      const ed = state.editing;
+
+      const listHtml = state.packages.length === 0
+        ? `<div class="py-10 flex flex-col items-center gap-3 text-center">
+             <p class="text-sm text-zinc-500">Veritabanında henüz paket yok.</p>
+             <button type="button" id="seed-btn" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600 cursor-pointer">
+               Hazır 4 Paketi (Altın, Platinyum, Gümüş, Bronz) Ekle
+             </button>
+           </div>`
+        : state.packages.map((pkg, idx) => `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/70">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <div class="w-10 h-16 rounded-lg border border-zinc-300 bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                  ${pkg.image_url ? `<img src="${esc(pkg.image_url)}" alt="${esc(pkg.title)}" class="w-full h-full object-cover object-top" />` : `<span class="text-[9px] font-bold text-zinc-400">9:16</span>`}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${esc(pkg.badge_class)}">${esc(pkg.badge)}</span>
+                    <span class="font-extrabold text-sm text-zinc-950 truncate">${esc(pkg.title)}</span>
+                    <span class="text-xs font-black text-zinc-700">${esc(pkg.price)} ${esc(pkg.period)}</span>
+                  </div>
+                  <p class="text-xs text-zinc-500 truncate mt-1">${esc(pkg.description || "Açıklama yok")}</p>
+                </div>
+              </div>
+              <div class="flex items-center justify-end gap-1.5 shrink-0">
+                <button type="button" data-action="up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} class="px-2 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-bold disabled:opacity-35 cursor-pointer">↑</button>
+                <button type="button" data-action="down" data-idx="${idx}" ${idx === state.packages.length - 1 ? "disabled" : ""} class="px-2 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-bold disabled:opacity-35 cursor-pointer">↓</button>
+                <button type="button" data-action="edit" data-id="${esc(pkg.id)}" class="px-3 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs font-bold hover:bg-zinc-100 cursor-pointer">Düzenle</button>
+                <button type="button" data-action="delete" data-id="${esc(pkg.id)}" class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-bold text-red-600 hover:bg-red-100 cursor-pointer">Sil</button>
+              </div>
+            </div>
+          `).join("");
+
+      const editorHtml = ed ? `
+        <form id="pkg-form" class="w-full bg-white rounded-2xl border border-zinc-200 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
+            <h2 class="text-base font-extrabold">${state.isNew ? "Yeni Menü Sitesi Ekle" : esc(ed.title) + " Düzenle"}</h2>
+            <button type="button" id="cancel-edit" class="px-3 py-1 rounded-lg text-xs font-bold text-zinc-500 hover:bg-zinc-100 cursor-pointer">Kapat</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1 text-xs font-semibold text-zinc-700">Site / Paket Adı<input id="f-title" type="text" required value="${esc(ed.title)}" placeholder="Örn: Elmas Menü" class="px-3 py-2 rounded-xl border border-zinc-300 text-sm" /></label>
+            <label class="flex flex-col gap-1 text-xs font-semibold text-zinc-700">Üst Etiket<input id="f-badge" type="text" value="${esc(ed.badge)}" class="px-3 py-2 rounded-xl border border-zinc-300 text-sm" /></label>
+          </div>
+          <div class="grid grid-cols-2gap-3"> text-xs font-semibold text-zinc-700">Fiyat<input id="f-price" type="text" value="${esc(ed.price)}" class="px-3 py-2 rounded-xl border border-zinc-300 text-sm" /></label>
+            <label class="flex flex-col gap-1 text-xs font-semibold text-zinc-700">Dönem<input id="f-period" type="text" value="${esc(ed.period)}" class="px-3 py-2 rounded-xl border border-zinc-300 text-sm" /></label>
+            <label class="col-span-2 sm:col-span-1 flex flex-col gap-1 text-xs font-semibold text-zinc-700">Etiket Rengi
+              <select id="f-badge-class" class="px-3 py-2 rounded-xl border border-zinc-300 text-sm bg-white">
+                ${BADGE_THEMES.map((t) => `<option value="${esc(t.value)}" ${ed.badge_class === t.value ? "selected" : ""}>${esc(t.label)}</option>`).join("")}
+              </select>
+            </label>
+          </div>
+          <label class="flex flex-col gap-1 text-xs font-semibold text-zinc-700">Açıklama<textarea id="f-desc" rows="3" class="px-3 py-2 rounded-xl border border-zinc-300 text-sm">${esc(ed.description)}</textarea></label>
+          <div class="flex flex-col gap-2">
+            <span class="text-xs font-semibold text-zinc-700">9:16 Çerçeve Görseli</span>
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="w-12 h-20 rounded-lg border border-zinc-300 bg-zinc-50 overflow-hidden shrink-0 flex items-center justify-center">
+                ${ed.image_url ? `<img src="${esc(ed.image_url)}" class="w-full h-full object-cover object-top" />` : `<span class="text-[10px] font-bold text-zinc-400">9:16</span>`}
+              </div>
+              <div class="flex-1 min-w-[200px] flex flex-col gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="px-3.5 py-2 rounded-xl bg-zinc-950 text-white text-xs font-bold hover:bg-zinc-800 cursor-pointer">Resim Seç ve Yükle<input id="f-img-file" type="file" accept="image/*" class="hidden" /></label>
+                  ${ed.image_url ? `<button type="button" id="remove-pkg-img" class="px-3 py-2 rounded-xl border border-zinc-300 text-xs font-bold cursor-pointer">Görseli Kaldır</button>` : ""}
+                </div>
+                <input id="f-img-url" type="text" value="${esc(ed.image_url || "")}" placeholder="veya görsel linki..." class="px-3 py-1.5 rounded-xl border border-zinc-300 text-xs" />
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1 text-xs font-semibold text-zinc-700">Menü Butonu Linki<input id="f-menu-url" type="url" value="${esc(ed.menu_url || "")}" placeholder="https://..." class="px-3 py-2 rounded-xl border border-zinc-300 text-sm" /></label>
+            <label class="flex flex-col gap-1 text-xs font-semibold text-zinc-700">Yönetici Linki (İsteğe Bağlı)<input id="f-admin-url" type="url" value="${esc(ed.admin_url || "")}" placeholder="https://..." class="px-3 py-2 rounded-xl border border-zinc-300 text-sm" /></label>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="cancel-edit-2" class="px-4 py-2 rounded-xl border border-zinc-300 text-xs font-bold cursor-pointer">İptal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-zinc-950 text-white text-xs font-bold hover:bg-zinc-800 cursor-pointer">Kaydet</button>
+          </div>
+        </form>
+      ` : "";
+
+      root.innerHTML = `
+        <div class="w-full max-w-4xl flex flex-col gap-5">
+          <header class="w-full bg-white rounded-2xl border border-zinc-200 shadow-sm px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <img src="${esc(s.logo_url || DEFAULT_LOGO)}" alt="Logo" class="w-11 h-11 rounded-full object-cover border-2 border-amber-400/80 shadow-md shrink-0" />
+              <div>
+                <h1 class="text-base sm:text-xl font-black tracking-wide uppercase">${esc(s.brand_name)} • Yönetici Paneli</h1>
+                <p class="text-xs text-zinc-500">Yaptığın her kayıt anında Vitrin sitende yayınlanır</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="new-pkg-btn" class="px-3.5 py-2 rounded-xl bg-zinc-950 text-white text-xs font-bold hover:bg-zinc-800 cursor-pointer">+ Yeni Site Ekle</button>
+              <a href="../vitrin/" target="_blank" class="px-3 py-2 rounded-xl border border-zinc-300 bg-white text-xs font-bold hover:bg-zinc-100">Vitrini Aç ↗</a>
+              <button type="button" id="logout-btn" class="px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-red-700 hover:bg-red-100 cursor-pointer">Çıkış</button>
+            </div>
+          </header>
+
+          ${state.status ? `<div class="w-full px-4 py-2.5 rounded-xl bg-green-700 text-white text-xs font-bold shadow-sm">${esc(state.status)}</div>` : ""}
+          ${state.error ? `<div class="w-full px-4 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold shadow-sm">${esc(state.error)}</div>` : ""}
+
+          <form id="settings-form" class="w-full bg-white rounded-2xl border border-zinc-200 shadow-sm p-4 sm:p-5 flex flex-col gap-4">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-zinc-700 border-b border-zinc-100 pb-2">Genel Site Görünümü (Logo, İsim &amp; Arka Plan)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <label class="flex flex-col gap-1.5 text-xs font-semibold text-zinc-700">Site Başlık İsmi<input id="s-brand" type="text" value="${esc(s.brand_name)}" class="px-3 py-2 rounded-xl border border-zinc-300 text-sm font-bold" /></label>
+              <div class="flex flex-col gap-1.5">
+                <span class="text-xs font-semibold text-zinc-700">Logo</span>
+                <div class="flex items-center gap-2">
+                  <label class="px-3 py-2 rounded-xl bg-zinc-950 text-white text-xs font-bold hover:bg-zinc-800 shrink-0 cursor-pointer">Logo Seç<input id="s-logo-file" type="file" accept="image/*" class="hidden" /></label>
+                  <input id="s-logo-url" type="text" value="${esc(s.logo_url)}" placeholder="Logo linki..." class="w-full min-w-0 px-3 py-2 rounded-xl border border-zinc-300 text-xs" />
+                </div>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <span class="text-xs font-semibold text-zinc-700">Arka Plan Rengi</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input id="s-bg-picker" type="color" value="${esc(s.bg_color)}" class="w-9 h-9 rounded-lg border border-zinc-300 cursor-pointer p-0.5 bg-white" />
+                  <input id="s-bg-text" type="text" value="${esc(s.bg_color)}" class="w-24 px-2.5 py-2 rounded-xl border border-zinc-300 text-xs font-mono" />
+                  <div class="flex items-center gap-1.5">${BG_PRESETS.map((p) => `<button type="button" data-bg="${p.color}" title="${p.label}" class="w-6 h-6 rounded-full border border-zinc-300 cursor-pointer" style="background:${p.color}"></button>`).join("")}</div>
+                </div>
+              </div>
+            </div>
+            <div class="flex justify-end pt-1 border-t border-zinc-100">
+              <button type="submit" class="px-5 py-2 rounded-xl bg-zinc-950 text-white text-xs font-bold hover:bg-zinc-800 cursor-pointer">Kaydet</button>
+            </div>
+          </form>
+
+          ${editorHtml}
+
+          <div id="pkg-list" class="w-full bg-white rounded-2xl border border-zinc-200 shadow-sm p-4flex flex-col gap-3">bold uppercase tracking-wider text-zinc-500">Kayıtlı Menü Siteleri (${state.packages.length})</span>
+            ${listHtml}
+          </div>
+        </div>
+      `;
+
+      document.getElementById("logout-btn").addEventListener("click", async () => { await db.auth.signOut(); state.user = null; render(); });
+      document.getElementById("new-pkg-btn").addEventListener("click", () => {
+        state.isNew = true;
+        state.editing = { id: "menu-" + Date.now(), sort_order: state.packages.length, badge: "Yeni Seri", badge_class: BADGE_THEMES[0].value, title: "", price: "149 TL", period: "/ Aylık", description: "", image_url: "", menu_url: "", admin_url: "" };
+        render();
+      });
+
+      const picker = document.getElementById("s-bg-picker");
+      const bgText = document.getElementById("s-bg-text");
+      picker.addEventListener("input", (e) => { bgText.value = e.target.value; });
+      bgText.addEventListener("input", (e) => { if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) picker.value = e.target.value; });
+      document.querySelectorAll("[data-bg]").forEach((btn) => { btn.addEventListener("click", () => { const c = btn.getAttribute("data-bg"); picker.value = c; bgText.value = c; }); });
+
+      document.getElementById("s-logo-file").addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          flash("Logo yükleniyor...");
+          const url = await uploadToStorage(file, "logo");
+          state.settings.logo_url = url;
+          document.getElementById("s-logo-url").value = url;
+          flash("Logo yüklendi, uygulamak için Kaydet'e bas.");
+        } catch (err) { flash("Logo yüklen+ err.message, true); }settings-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const next = { id: 1, brand_name: document.getElementById("s-brand").value.trim() || "AHMET", logo_url: document.getElementById("s-logo-url").value.trim() || DEFAULT_LOGO, bg_color: document.getElementById("s-bg-text").value.trim() || "#ffffff" };
+        const { error } = await db.from("site_settings").upsert(next);
+        if (error) { flash("Ayarlar kaydedilemedi: " + error.message, true); return; }
+        state.settings = next;
+        flash("Site görünümü kaydedildi! Vitrin anında güncellendi.");
+      });
+
+      const seedBtn = document.getElementById("seed-btn");
+      if (seedBtn) {
+        seedBtn.addEventListener("click", async () => {
+          const { error } = await db.from("menu_packages").upsert(STARTER_PACKAGES);
+          if (error) { flash("Yüklenemedi: " + error.message, true); return; }
+          await loadData();
+          flash("Hazır 4 paket veritabanına eklendi!");
+        });
+      }
+
+      document.getElementById("pkg-list").addEventListener("click", async (e) => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn) return;
+        const action = btn.getAttribute("data-action");
+        if (action === "edit") {
+          const found = state.packages.find((p) => p.id === btn.getAttribute("data-id"));
+          if (found) { state.isNew = false; state.editing = { ...found }; render(); }
+        } else if (action === "delete") {
+          const { error } = await db.from("menu_packages").delete().eq("id", btn.getAttribute("data-id"));
+          if (error) { flash("Silinemedi: " + error.message, true); return; }
+          await loadData();
+          flash("Menü sitesi silindi.");
+        } else if (action === "up" || action === "down") {
+          const idx = Number(btn.getAttribute("data-idx"));
+          const target = action === "up" ? idx - 1 : idx + 1;
+          if (target < 0 || target >= state.packages.length) return;
+          await Promise.all([
+            db.from("menu_packages").update({ sort_order: target }).eq("id", state.packages[idx].id),
+            db.from("menu_packages").update({ sort_}).eq("id", state.packages[target].id)();
+        }
+      });
+
+      if (ed) {
+        document.getElementById("cancel-edit").addEventListener("click", () => { state.editing = null; render(); });
+        document.getElementById("cancel-edit-2").addEventListener("click", () => { state.editing = null; render(); });
+        const rmBtn = document.getElementById("remove-pkg-img");
+        if (rmBtn) rmBtn.addEventListener("click", () => { state.editing.image_url = ""; render(); });
+
+        document.getElementById("f-img-file").addEventListener("change", async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            flash("Resim yükleniyor...");
+            const url = await uploadToStorage(file, "menu");
+            state.editing.title = document.getElementById("f-title").value;
+            state.editing.badge = document.getElementById("f-badge").value;
+            state.editing.price = document.getElementById("f-price").value;
+            state.editing.period = document.getElementById("f-period").value;
+            state.editing.badge_class = document.getElementById("f-badge-class").value;
+            state.editing.description = document.getElementById("f-desc").value;
+            state.editing.menu_url = document.getElementById("f-menu-url").value;
+            state.editing.admin_url = document.getElementById("f-admin-url").value;
+            state.editing.image_url = url;
+            flash("Resim yüklendi! Kaydet'e basarak yayınla.");
+          } catch (err) { flash("Resim yüklenemedi: " + err.message, true); }
+        });
+
+        document.getElementById("pkg-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const row = {
+            id: state.editing.id,
+            sort_order: state.editing.sort_order ?? state.packages.length,
+            title: document.getElementById("f-title").value.trim(),
+            badge: document.getElementById("f-badge").value.trim() || "Menü Paketi",
+            price: document.getElementById("f-price").value.trim() || "149 TL",
+            period: document.getElementById("f-period").value.trim() || "/ Aylık",
+            badge_description: document.getElementById("f-desc").value.trim(),
+            image_url: document.getElementById("f-img-url").value.trim(),
+            menu_url: document.getElementById("f-menu-url").value.trim(),
+            admin_url: document.getElementById("f-admin-url").value.trim()
+          };
+          const { error } = await db.from("menu_packages").upsert(row);
+          if (error) { flash("Kaydedilemedi: " + error.message, true); return; }
+          state.editing = null;
+          await loadData();
+          flash(state.isNew ? "Yeni menü sitesi eklendi!" : "Değişiklikler kaydedildi!");
+        });
+      }
+    }
+
+    function render() {
+      if (!state.user) renderLogin();
+      else renderDashboard();
+    }
+
+    (async function init() {
+      const { data } = await db.auth.getSession();
+      state.user = data.session?.user || null;
+      if (state.user) await loadData();
+      else render();
+    })();
+  </script>
+</body>
+</html>
